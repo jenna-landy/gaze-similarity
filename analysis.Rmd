@@ -1,0 +1,134 @@
+---
+title: "Analysis"
+output: html_document
+date: "2026-03-27"
+---
+
+```{r}
+library(dplyr)
+library(pwr)
+
+df <- read.csv("data.csv")
+```
+
+```{r}
+#centering
+df <- df %>%
+  mutate(
+    sj_general_gmc = sj_general - mean(sj_general, na.rm = TRUE),
+    sj_economic_gmc = sj_economic - mean(sj_economic, na.rm = TRUE),
+    sj_gender_gmc = sj_gender - mean(sj_gender, na.rm = TRUE),
+    rwa_gmc = rwa - mean(rwa, na.rm = TRUE),
+    sdo_gmc = sdo - mean(sdo, na.rm = TRUE),
+    polit_soc_gmc = polit_soc - mean(polit_soc, na.rm = TRUE),
+    polit_economic_gmc = polit_economic - mean(polit_economic, na.rm = TRUE),
+    polit_general_gmc = polit_general - mean(polit_general, na.rm = TRUE),
+  )
+```
+
+```{r}
+#5 particpants removed from BOTH DFs for being NAs on median distance and cohen's kappa
+
+#6 outliers removed for being >3SD on median distance
+x <- df$euclidean_dist
+m <- mean(x, na.rm = TRUE)
+s <- sd(x, na.rm = TRUE)
+
+df_ol_excluded <- df[abs(x - m) <= 3 * s, ]
+df_ol_excluded <- df_ol_excluded[!grepl("NA", rownames(df_ol_excluded)), ]
+
+#no outliers removed for being >3SD on cohens kappa
+x <- df$cohens_kappa
+m <- mean(x, na.rm = TRUE)
+s <- sd(x, na.rm = TRUE)
+
+df_ol_included <- df[abs(x - m) <= 3 * s, ]
+df_ol_included <- df_ol_included[!grepl("NA", rownames(df_ol_included)), ]
+
+rm(df)
+```
+
+```{r}
+#measures of central tendency
+
+df_ol_included %>% #df_ol_excluded, df_ol_included
+  pull(cohens_kappa) %>%  #what variable are we looking at? #euclidean_dist #cohens_kappa
+  sd(na.rm = TRUE) #what measure of central tendency are we looking at? #mean #sd
+```
+
+```{r}
+model_coh <- lm(cohens_kappa ~ sj_general_gmc , df_ol_included)
+model_coh_cov <- lm(cohens_kappa ~ sj_general_gmc + rwa_gmc + sdo_gmc + polit_general_gmc , df_ol_included)
+model_coh_cov_plus <- lm(cohens_kappa ~ sj_general_gmc + sj_economic_gmc + sj_gender_gmc + rwa_gmc + sdo_gmc + polit_soc_gmc + polit_economic_gmc + polit_general_gmc, df_ol_included)
+
+summary(model_coh)
+summary(model_coh_cov)
+summary(model_coh_cov_plus)
+```
+
+```{r}
+model_euc <- lm(euclidean_dist ~ sj_general_gmc , df_ol_excluded)
+model_euc_cov <- lm(euclidean_dist ~ sj_general_gmc + rwa_gmc + sdo_gmc + polit_general_gmc , df_ol_excluded)
+model_euc_cov_plus <- lm(euclidean_dist ~ sj_general_gmc + sj_economic_gmc + sj_gender_gmc + rwa_gmc + sdo_gmc + polit_soc_gmc + polit_economic_gmc + polit_general_gmc, df_ol_excluded)
+
+summary(model_euc) #not significant
+summary(model_euc_cov)
+summary(model_euc_cov_plus)
+```
+
+```{r}
+#sensitivity analysis for models without covariates
+n <- nobs(model_euc)
+u <- 1
+v <- n - u - 1
+
+sens <- pwr.f2.test(
+  u = u,
+  v = v,
+  sig.level = 0.05,
+  power = 0.80
+)
+
+r2 <- sens$f2 / (1 + sens$f2)
+
+sens
+r2
+```
+
+```{r}
+#sensitivity analysis for models with covariates
+n <- nobs(model_euc_cov)
+u <- 1  # focal predictor only
+v <- n - length(coef(model_euc_cov))
+
+sens <- pwr.f2.test(
+  u = u,
+  v = v,
+  sig.level = 0.05,
+  power = 0.80
+)
+
+r2 <- sens$f2 / (1 + sens$f2)
+
+sens
+r2
+```
+
+```{r}
+#sensitivity analysis for models with even more covariates
+n <- nobs(model_euc_cov_plus)
+u <- 1  # focal predictor only
+v <- n - length(coef(model_euc_cov_plus))
+
+sens <- pwr.f2.test(
+  u = u,
+  v = v,
+  sig.level = 0.05,
+  power = 0.80
+)
+
+r2 <- sens$f2 / (1 + sens$f2)
+
+sens
+r2
+```
