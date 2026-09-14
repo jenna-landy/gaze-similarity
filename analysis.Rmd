@@ -59,21 +59,22 @@ df_ol_included %>% #df_ol_excluded, df_ol_included
 ```{r}
 model_coh <- lm(cohens_kappa ~ sj_general_gmc , df_ol_included)
 model_coh_cov <- lm(cohens_kappa ~ sj_general_gmc + rwa_gmc + sdo_gmc + polit_general_gmc , df_ol_included)
-model_coh_cov_plus <- lm(cohens_kappa ~ sj_general_gmc + sj_economic_gmc + sj_gender_gmc + rwa_gmc + sdo_gmc + polit_soc_gmc + polit_economic_gmc + polit_general_gmc, df_ol_included)
+model_coh_cov_gaze <- lm(cohens_kappa ~ sj_general_gmc + rwa_gmc + sdo_gmc + polit_general_gmc + gaze_sample_1 + gaze_sample_2 , df_ol_included)
+
 
 summary(model_coh)
 summary(model_coh_cov)
-summary(model_coh_cov_plus)
+summary(model_coh_cov_gaze)
 ```
 
 ```{r}
 model_euc <- lm(euclidean_dist ~ sj_general_gmc , df_ol_excluded)
 model_euc_cov <- lm(euclidean_dist ~ sj_general_gmc + rwa_gmc + sdo_gmc + polit_general_gmc , df_ol_excluded)
-model_euc_cov_plus <- lm(euclidean_dist ~ sj_general_gmc + sj_economic_gmc + sj_gender_gmc + rwa_gmc + sdo_gmc + polit_soc_gmc + polit_economic_gmc + polit_general_gmc, df_ol_excluded)
+model_euc_cov_gaze <- lm(euclidean_dist ~ sj_general_gmc + rwa_gmc + sdo_gmc + polit_general_gmc + gaze_sample_1 + gaze_sample_2 , df_ol_excluded)
 
 summary(model_euc) #not significant
 summary(model_euc_cov)
-summary(model_euc_cov_plus)
+summary(model_euc_cov_gaze)
 ```
 
 ```{r}
@@ -115,20 +116,97 @@ r2
 ```
 
 ```{r}
-#sensitivity analysis for models with even more covariates
-n <- nobs(model_euc_cov_plus)
-u <- 1  # focal predictor only
-v <- n - length(coef(model_euc_cov_plus))
-
-sens <- pwr.f2.test(
-  u = u,
-  v = v,
-  sig.level = 0.05,
-  power = 0.80
+#model comparison
+model_kappa_general <- lm(
+  cohens_kappa ~ sj_general_gmc + rwa_gmc + sdo_gmc + polit_general_gmc,
+  data = df_ol_included
 )
 
-r2 <- sens$f2 / (1 + sens$f2)
+model_kappa_gender <- lm(
+  cohens_kappa ~ sj_gender_gmc + rwa_gmc + sdo_gmc + polit_general_gmc,
+  data = df_ol_included
+)
 
-sens
-r2
+model_kappa_econ <- lm(
+  cohens_kappa ~ sj_economic_gmc + rwa_gmc + sdo_gmc + polit_general_gmc,
+  data = df_ol_included
+)
+
+data.frame(
+  Model = c("General SJ", "Gender SJ", "Economic SJ"),
+  AIC = c(
+    AIC(model_kappa_general),
+    AIC(model_kappa_gender),
+    AIC(model_kappa_econ)
+  ),
+  BIC = c(
+    BIC(model_kappa_general),
+    BIC(model_kappa_gender),
+    BIC(model_kappa_econ)
+  )
+)
+```
+
+```{r}
+#model comparison
+model_euc_general <- lm(
+  euclidean_dist ~ sj_general_gmc + rwa_gmc + sdo_gmc + polit_general_gmc,
+  data = df_ol_excluded
+)
+
+model_euc_gender <- lm(
+  euclidean_dist ~ sj_gender_gmc + rwa_gmc + sdo_gmc + polit_general_gmc,
+  data = df_ol_excluded
+)
+
+model_euc_econ <- lm(
+  euclidean_dist ~ sj_economic_gmc + rwa_gmc + sdo_gmc + polit_general_gmc,
+  data = df_ol_excluded
+)
+
+data.frame(
+  Model = c("General SJ", "Gender SJ", "Economic SJ"),
+  AIC = c(
+    AIC(model_euc_general),
+    AIC(model_euc_gender),
+    AIC(model_euc_econ)
+  ),
+  BIC = c(
+    BIC(model_euc_general),
+    BIC(model_euc_gender),
+    BIC(model_euc_econ)
+  )
+)
+```
+
+```{r}
+#multicollin
+model_kappa_cov <- lm(
+  cohens_kappa ~ sj_general_gmc + rwa_gmc + sdo_gmc + polit_general_gmc,
+  data = df_ol_included
+)
+
+vif_kappa <- vif(model_kappa_cov)
+
+data.frame(
+  Variable = names(vif_kappa),
+  VIF = vif_kappa,
+  Tolerance = 1 / vif_kappa
+)
+```
+
+```{r}
+#multicollin
+model_euc_cov <- lm(
+  euclidean_dist ~ sj_general_gmc + rwa_gmc + sdo_gmc + polit_general_gmc,
+  data = df_ol_excluded
+)
+
+vif_euc <- vif(model_euc_cov)
+
+data.frame(
+  Variable = names(vif_euc),
+  VIF = vif_euc,
+  Tolerance = 1 / vif_euc
+)
 ```
